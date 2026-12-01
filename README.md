@@ -9,7 +9,11 @@ Roda no celular (Expo Go) e no navegador (Expo Web).
 - **Login com Google (SSO)** pelo botão "Continuar com Google" (`GoogleAuthProvider` + `signInWithPopup`).
 - **Encerrar sessão com animação**: confirmação → tela de saída animada (globo girando, avião cruzando a
   tela e "Até a próxima viagem!") → `signOut` → volta para o login.
-- **Lista de países** com busca por nome (em inglês) e filtro por continente.
+- **Lista de países** com filtro por continente e **busca bilíngue**: aceita o nome em português ou inglês,
+  sem diferenciar acentos e maiúsculas ("japão", "Japao" e "Japan" encontram o mesmo país).
+- **"Sem resultados" que ajuda**: se a busca não acha nada no continente selecionado, o app mostra onde o país
+  foi encontrado (ex.: "Encontrado em: Ásia (1)") e oferece "Ver em Ásia" e "Buscar em todos os continentes".
+  Se não achar em lugar nenhum, oferece "Limpar busca".
 - **Detalhes do país**: capital, região, sub-região, população, idiomas, moedas e fusos horários.
 - **Roteiros no Firestore**: salvar como "Quero Visitar" ou "Visitado", com notas; no perfil, editar notas,
   trocar o status ou excluir.
@@ -84,6 +88,11 @@ Todos com `?fields=name,flags,capital,region,subregion,population,languages,curr
 - Por nome: `https://restcountries.com/v3.1/name/{nome}`
 - Por código: `https://restcountries.com/v3.1/alpha/{cca3}`
 
+### Busca bilíngue
+A API só busca nomes em inglês (`/name/{nome}`). Para aceitar português, o app carrega a lista completa uma
+única vez, junto com as traduções (`/all?fields=cca3,translations`), e filtra localmente comparando
+`name.common`, `name.official` e `translations.por` sem acentos (`searchCountries` em `api.js`).
+
 Se a API oficial falhar, o app usa automaticamente o espelho
 `https://studies.cs.helsinki.fi/restcountries/api/all` (mesmo formato v3.1) e filtra os dados localmente.
 
@@ -148,7 +157,7 @@ Aparece um QR Code no terminal. **Deixe esse terminal aberto** enquanto usa o ap
 ### Passo 6 - Use o app
 1. Clique em **Cadastre-se** e crie uma conta (senha com 6+ caracteres) **ou** clique em **Continuar com Google**
    (só no navegador).
-2. Busque um país (em inglês, ex.: `Brazil`) ou filtre por continente.
+2. Busque um país em português ou inglês (ex.: `Japão` ou `Japan`) ou filtre por continente.
 3. Abra um país, escolha **Quero Visitar** ou **Visitado**, escreva uma nota e clique em **Salvar no roteiro**.
 4. Abra o menu **☰ › Meu Perfil / Roteiros** para ver, editar ou excluir seus países.
 5. Para sair, clique no ícone de sair no cabeçalho ou em **Sair** no menu e veja a animação de saída.

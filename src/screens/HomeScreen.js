@@ -5,19 +5,89 @@ import { View, Text, TextInput, FlatList, TouchableOpacity, StyleSheet } from 'r
 import { Ionicons } from '@expo/vector-icons';
 import useCountries from '../hooks/useCountries';
 import CountryCard from '../components/CountryCard';
-import RegionFilter from '../components/RegionFilter';
+import RegionFilter, { REGIONS } from '../components/RegionFilter';
 import LoadingIndicator from '../components/LoadingIndicator';
 import useResponsive from '../hooks/useResponsive';
 import { colors } from '../theme';
+
+// Nome do continente em português (Antarctic não tem botão de filtro, mas pode aparecer na busca)
+const regionLabel = (value) =>
+  REGIONS.find((r) => r.value === value)?.label ?? (value === 'Antarctic' ? 'Antártida' : value);
 
 export default function HomeScreen({ navigation }) {
   const [region, setRegion] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
 
-  const { countries, loading, error } = useCountries(region, searchQuery, reloadKey);
+  const { countries, loading, error, otherRegions } = useCountries(region, searchQuery, reloadKey);
   const { gridColumns } = useResponsive();
   const isGrid = gridColumns > 1;
+
+  // Estado vazio "inteligente": diz onde a busca encontrou resultados e oferece atalhos
+  const renderEmpty = () => {
+    const term = searchQuery.trim();
+
+    if (!term) {
+      return (
+        <View style={styles.feedback}>
+          <Ionicons name="search-outline" size={56} color={colors.textMuted} />
+          <Text style={styles.feedbackText}>Nenhum país encontrado.</Text>
+        </View>
+      );
+    }
+
+    // Nada no continente escolhido, mas encontrado em outros
+    if (otherRegions.length > 0) {
+      const total = otherRegions.reduce((sum, r) => sum + r.count, 0);
+      return (
+        <View style={styles.feedback}>
+          <Ionicons name="earth-outline" size={56} color={colors.primary} />
+          <Text style={styles.feedbackTitle}>
+            Nenhum resultado para "{term}" em {regionLabel(region)}
+          </Text>
+          <Text style={styles.feedbackText}>
+            Encontrado em:{' '}
+            {otherRegions.map((r) => `${regionLabel(r.region)} (${r.count})`).join(', ')}
+          </Text>
+
+          <View style={styles.shortcutRow}>
+            {otherRegions
+              .filter((r) => REGIONS.some((opt) => opt.value === r.region))
+              .map((r) => (
+                <TouchableOpacity
+                  key={r.region}
+                  style={styles.shortcutChip}
+                  onPress={() => setRegion(r.region)}
+                >
+                  <Ionicons name="location-outline" size={16} color={colors.primary} />
+                  <Text style={styles.shortcutChipText}>Ver em {regionLabel(r.region)}</Text>
+                </TouchableOpacity>
+              ))}
+          </View>
+
+          <TouchableOpacity style={styles.retryButton} onPress={() => setRegion('All')}>
+            <Ionicons name="globe-outline" size={18} color="#FFF" />
+            <Text style={styles.retryText}>Buscar em todos os continentes ({total})</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+
+    // Nada em lugar nenhum
+    return (
+      <View style={styles.feedback}>
+        <Ionicons name="search-outline" size={56} color={colors.textMuted} />
+        <Text style={styles.feedbackTitle}>Nenhum país encontrado para "{term}"</Text>
+        <Text style={styles.feedbackText}>
+          Confira a grafia. Você pode buscar em português ou inglês (ex.: Japão ou Japan).
+        </Text>
+        <TouchableOpacity style={styles.retryButton} onPress={() => setSearchQuery('')}>
+          <Ionicons name="close-circle-outline" size={18} color="#FFF" />
+          <Text style={styles.retryText}>Limpar busca</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  };
 
   const renderContent = () => {
     if (loading) {
@@ -64,12 +134,7 @@ export default function HomeScreen({ navigation }) {
             </Text>
           ) : null
         }
-        ListEmptyComponent={
-          <View style={styles.feedback}>
-            <Ionicons name="search-outline" size={56} color={colors.textMuted} />
-            <Text style={styles.feedbackText}>Nenhum país encontrado.</Text>
-          </View>
-        }
+        ListEmptyComponent={renderEmpty()}
         keyboardShouldPersistTaps="handled"
         initialNumToRender={12}
         windowSize={10}
@@ -84,7 +149,7 @@ export default function HomeScreen({ navigation }) {
           <Ionicons name="search" size={20} color={colors.textMuted} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Buscar país (em inglês, ex.: Brazil)"
+            placeholder="Buscar país (ex.: Japão ou Japan)"
             placeholderTextColor={colors.textMuted}
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -156,6 +221,35 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
+  },
+  feedbackTitle: {
+    marginTop: 12,
+    fontSize: 17,
+    fontWeight: '700',
+    color: colors.text,
+    textAlign: 'center',
+  },
+  shortcutRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    marginTop: 16,
+  },
+  shortcutChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    margin: 4,
+    backgroundColor: colors.card,
+  },
+  shortcutChipText: {
+    marginLeft: 4,
+    color: colors.primary,
+    fontWeight: '600',
   },
   feedbackText: {
     marginTop: 12,

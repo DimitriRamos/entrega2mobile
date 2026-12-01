@@ -14,6 +14,10 @@ export const FIELDS =
 const sortByName = (list) =>
   [...list].sort((a, b) => a.name.common.localeCompare(b.name.common, 'pt-BR'));
 
+/** Minúsculas e sem acentos: "Japão" -> "japao" */
+export const normalize = (text = '') =>
+  text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
 // ---------- Espelho (fallback) ----------
 let fallbackCache = null;
 
@@ -26,29 +30,20 @@ async function getFallbackCountries(options) {
   return fallbackCache;
 }
 
-const normalize = (text) =>
-  text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-
 async function fallbackRequest({ region, name, code }, options) {
   let data = await getFallbackCountries(options);
 
   if (region) data = data.filter((c) => c.region?.toLowerCase() === region.toLowerCase());
   if (code) data = data.filter((c) => c.cca3 === code.toUpperCase());
-  if (name) {
-    const term = normalize(name.trim());
-    data = data.filter(
-      (c) =>
-        normalize(c.name.common).includes(term) || normalize(c.name.official).includes(term)
-    );
-  }
+  if (name) data = data.filter((c) => matchesSearch(c, normalize(name)));
   return data;
 }
 
 // ---------- API oficial ----------
-async function request(path, fallbackQuery, options = {}) {
+async function request(path, fallbackQuery, options = {}, fields = FIELDS) {
   try {
     const separator = path.includes('?') ? '&' : '?';
-    const response = await fetch(`${BASE_URL}${path}${separator}fields=${FIELDS}`, options);
+    const response = await fetch(`${BASE_URL}${path}${separator}fields=${fields}`, options);
 
     // A API retorna 404 quando nenhum país corresponde à busca: tratamos como lista vazia
     if (response.status === 404) return [];
@@ -65,7 +60,7 @@ async function request(path, fallbackQuery, options = {}) {
     } catch (fallbackError) {
       if (fallbackError.name === 'AbortError') throw fallbackError;
       throw new Error(
-        'Não foi possível carregar os países. Verifique sua internet ou desative bloqueadores de anúncio para este site.'
+        'Não foi possível carregar os países. Verifique sua internet ou desative bloqueadores de anúncio para este site.',
       );
     }
   }
@@ -81,7 +76,7 @@ export function getCountriesByRegion(region, options) {
   return request(`/region/${encodeURIComponent(region.toLowerCase())}`, { region }, options);
 }
 
-/** Busca por nome (parcial) */
+/** Busca por nome (parcial) - apenas em inglês, direto na API */
 export function searchCountriesByName(name, options) {
   return request(`/name/${encodeURIComponent(name.trim())}`, { name }, options);
 }
@@ -90,4 +85,59 @@ export function searchCountriesByName(name, options) {
 export async function getCountryByCode(code, options) {
   const result = await request(`/alpha/${encodeURIComponent(code)}`, { code }, options);
   return result[0] ?? null;
+}
+
+// ---------- Busca bilíngue (português + inglês, sem acentos) ----------
+// A API só busca nomes em inglês. Para aceitar "Japão" ou "alemanha", carregamos a lista
+// completa uma única vez, junto com as traduções (campo `translations`), e filtramos no app.
+
+let searchIndexPromise = null;
+
+/** Nomes em inglês e português de um país, já normalizados */
+function searchableNames(country) {
+  const por = country.translations?.por;
+  return [country.name?.common, country.name?.official, por?.common, por?.official]
+    .filter(Boolean)
+    .map(normalize);
+}
+
+function matchesSearch(country, normalizedTerm) {
+  return searchableNames(country).some((n) => n.includes(normalizedTerm));
+}
+
+async function buildSearchIndex() {
+  // A API limita a quantidade de campos por requisição, então as traduções vêm numa
+  // segunda chamada e são juntadas pelo código cca3. (O espelho já traz tudo junto.)
+  const [countries, translations] = await Promise.all([
+    getAllCountries(),
+    request('/all', {}, {}, 'cca3,translations'),
+  ]);
+  const byCode = Object.fromEntries(translations.map((t) => [t.cca3, t.translations]));
+  return countries.map((c) => ({ ...c, translations: c.translations ?? byCode[c.cca3] }));
+}
+
+function getSearchIndex() {
+  if (!searchIndexPromise) {
+    searchIndexPromise = buildSearchIndex().catch((error) => {
+      searchIndexPromise = null; // permite tentar de novo depois de um erro
+      throw error;
+    });
+  }
+  return searchIndexPromise;
+}
+
+/**
+ * Busca países pelo nome em português ou inglês, ignorando acentos e maiúsculas.
+ * Retorna resultados de TODOS os continentes (o filtro de região é aplicado no hook).
+ * Os que começam com o termo aparecem primeiro: "ja" -> Jamaica, Japão... antes de "Azerbaijão".
+ */
+export async function searchCountries(term) {
+  const normalizedTerm = normalize(term);
+  if (!normalizedTerm) return [];
+
+  const index = await getSearchIndex();
+  const results = index.filter((c) => matchesSearch(c, normalizedTerm));
+
+  const startsWith = (c) => searchableNames(c).some((n) => n.startsWith(normalizedTerm));
+  return results.sort((a, b) => Number(startsWith(b)) - Number(startsWith(a)));
 }
