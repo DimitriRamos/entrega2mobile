@@ -7,6 +7,7 @@ import { DrawerActions } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import HomeScreen from '../screens/HomeScreen';
 import DetailsScreen from '../screens/DetailsScreen';
+import LogoutButton from '../components/LogoutButton';
 import { colors } from '../theme';
 
 const Stack = createStackNavigator();
@@ -37,6 +38,7 @@ export default function HomeStack() {
               <Ionicons name="menu" size={26} color="#FFF" />
             </TouchableOpacity>
           ),
+          headerRight: () => <LogoutButton variant="icon" color="#FFF" />,
         })}
       />
       <Stack.Screen

@@ -5,32 +5,18 @@ import {
   createDrawerNavigator,
   DrawerContentScrollView,
   DrawerItemList,
-  DrawerItem,
 } from '@react-navigation/drawer';
 import { Ionicons } from '@expo/vector-icons';
-import { signOut } from 'firebase/auth';
 import { auth } from '../../firebaseConfig';
 import HomeStack from './HomeStack';
 import ProfileScreen from '../screens/ProfileScreen';
 import { colors } from '../theme';
-import { showAlert, confirmAction } from '../utils/alerts';
+import LogoutButton from '../components/LogoutButton';
 
 const Drawer = createDrawerNavigator();
 
 function CustomDrawerContent(props) {
   const email = auth.currentUser?.email ?? '';
-
-  const doSignOut = async () => {
-    try {
-      await signOut(auth); // AppNavigator detecta a mudança e volta ao Login
-    } catch (error) {
-      showAlert('Erro', 'Não foi possível sair. Tente novamente.');
-    }
-  };
-
-  const handleSignOut = () => {
-    confirmAction('Sair', 'Deseja realmente sair da sua conta?', doSignOut, 'Sair');
-  };
 
   return (
     <View style={{ flex: 1 }}>
@@ -47,12 +33,8 @@ function CustomDrawerContent(props) {
       </DrawerContentScrollView>
 
       <View style={styles.footer}>
-        <DrawerItem
-          label="Sair"
-          labelStyle={{ color: colors.danger, fontWeight: '700' }}
-          icon={({ size }) => <Ionicons name="log-out-outline" size={size} color={colors.danger} />}
-          onPress={handleSignOut}
-        />
+        {/* Botão "Sair" customizado, com animação de saída */}
+        <LogoutButton variant="drawer" />
       </View>
     </View>
   );
@@ -85,6 +67,7 @@ export default function DrawerNavigator() {
         component={ProfileScreen}
         options={{
           title: 'Meu Perfil / Roteiros',
+          headerRight: () => <LogoutButton variant="icon" color="#FFF" />,
           drawerIcon: ({ color, size }) => (
             <Ionicons name="person-circle-outline" size={size} color={color} />
           ),

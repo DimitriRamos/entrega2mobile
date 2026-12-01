@@ -28,6 +28,7 @@ import LoadingIndicator from '../components/LoadingIndicator';
 import { colors } from '../theme';
 import { showAlert, confirmAction } from '../utils/alerts';
 import useResponsive from '../hooks/useResponsive';
+import LogoutButton from '../components/LogoutButton';
 
 const TABS = [
   {
@@ -170,6 +171,8 @@ export default function ProfileScreen() {
             <Text style={styles.statLabel}>Visitados</Text>
           </View>
         </View>
+
+        <LogoutButton variant="button" />
       </View>
 
       <View style={styles.tabs}>
