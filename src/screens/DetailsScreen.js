@@ -1,6 +1,6 @@
 // src/screens/DetailsScreen.js
 // Detalhes completos do país + formulário para salvar na coleção `trips` do Firestore.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -32,7 +32,7 @@ function InfoRow({ icon, label, value }) {
   );
 }
 
-export default function DetailsScreen({ route }) {
+export default function DetailsScreen({ route, navigation }) {
   const { country } = route.params;
   const uid = auth.currentUser?.uid;
   const { isDesktop, isTablet } = useResponsive();
@@ -40,6 +40,16 @@ export default function DetailsScreen({ route }) {
   const [status, setStatus] = useState(TRIP_STATUS.WANT);
   const [notes, setNotes] = useState('');
   const [savedTrip, setSavedTrip] = useState(null);
+  // Mostra o painel "Salvo!" com os próximos passos logo depois de salvar
+  const [justSaved, setJustSaved] = useState(false);
+  const scrollRef = useRef(null);
+
+  // Depois de salvar, rola até o painel de confirmação (no PC ele fica abaixo da dobra)
+  useEffect(() => {
+    if (!justSaved) return undefined;
+    const timer = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 100);
+    return () => clearTimeout(timer);
+  }, [justSaved]);
   const [loadingTrip, setLoadingTrip] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -76,12 +86,7 @@ export default function DetailsScreen({ route }) {
     try {
       await saveTrip(uid, country, { status, notes });
       setSavedTrip({ status, notes });
-      showAlert(
-        'Salvo!',
-        `${country.name.common} foi salvo em "${
-          status === TRIP_STATUS.WANT ? 'Quero Visitar' : 'Visitados'
-        }".`,
-      );
+      setJustSaved(true);
     } catch (error) {
       console.error('Firestore (salvar):', error?.code, error?.message);
       showAlert(
@@ -93,10 +98,36 @@ export default function DetailsScreen({ route }) {
     }
   };
 
+  // Editou de novo depois de salvar: o painel some até salvar outra vez
+  const changeStatus = (value) => {
+    setStatus(value);
+    setJustSaved(false);
+  };
+  const changeNotes = (value) => {
+    setNotes(value);
+    setJustSaved(false);
+  };
+
+  const tripId = `${uid}_${country.cca3}`;
+
+  // Volta para a lista de países (tela anterior do HomeStack)
+  const goBackToCountries = () => navigation.goBack();
+
+  // Abre o planejamento no ProfileStack (com o Perfil por baixo, para o "voltar" funcionar)
+  const openPlanner = () =>
+    navigation.navigate('Profile', {
+      screen: 'TripPlanner',
+      params: { tripId, countryName: country.name.common },
+      initial: false,
+    });
+
+  const openMyTrips = () => navigation.navigate('Profile', { screen: 'ProfileMain' });
+
   const removeTrip = async () => {
     setSaving(true);
     try {
       await deleteTrip(`${uid}_${country.cca3}`);
+      setJustSaved(false);
       setSavedTrip(null);
       setStatus(TRIP_STATUS.WANT);
       setNotes('');
@@ -133,7 +164,11 @@ export default function DetailsScreen({ route }) {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
     >
-      <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        ref={scrollRef}
+        style={styles.container}
+        contentContainerStyle={styles.scrollContent}
+      >
         <FlagImage
           country={country}
           style={[styles.flag, isTablet && styles.flagLarge]}
@@ -180,7 +215,7 @@ export default function DetailsScreen({ route }) {
                 <View style={styles.statusRow}>
                   <TouchableOpacity
                     style={[styles.statusButton, status === TRIP_STATUS.WANT && styles.statusWant]}
-                    onPress={() => setStatus(TRIP_STATUS.WANT)}
+                    onPress={() => changeStatus(TRIP_STATUS.WANT)}
                   >
                     <Ionicons
                       name="airplane-outline"
@@ -202,7 +237,7 @@ export default function DetailsScreen({ route }) {
                       styles.statusButton,
                       status === TRIP_STATUS.VISITED && styles.statusVisited,
                     ]}
-                    onPress={() => setStatus(TRIP_STATUS.VISITED)}
+                    onPress={() => changeStatus(TRIP_STATUS.VISITED)}
                   >
                     <Ionicons
                       name="checkmark-done-outline"
@@ -225,7 +260,7 @@ export default function DetailsScreen({ route }) {
                   placeholder="Notas: pontos turísticos, datas, dicas..."
                   placeholderTextColor={colors.textMuted}
                   value={notes}
-                  onChangeText={setNotes}
+                  onChangeText={changeNotes}
                   multiline
                   maxLength={500}
                   textAlignVertical="top"
@@ -248,6 +283,40 @@ export default function DetailsScreen({ route }) {
                     </>
                   )}
                 </TouchableOpacity>
+
+                {justSaved && savedTrip && (
+                  <View style={styles.successPanel}>
+                    <View style={styles.successHeader}>
+                      <Ionicons name="checkmark-circle" size={28} color={colors.accent} />
+                      <View style={{ flex: 1, marginLeft: 10 }}>
+                        <Text style={styles.successTitle}>Salvo!</Text>
+                        <Text style={styles.successText}>
+                          {country.name.common} está em "
+                          {savedTrip.status === TRIP_STATUS.WANT ? 'Quero Visitar' : 'Visitados'}".
+                          O que deseja fazer agora?
+                        </Text>
+                      </View>
+                    </View>
+
+                    <TouchableOpacity style={styles.successPrimary} onPress={goBackToCountries}>
+                      <Ionicons name="arrow-back" size={18} color="#FFF" />
+                      <Text style={styles.successPrimaryText}>Voltar para os países</Text>
+                    </TouchableOpacity>
+
+                    <View style={styles.successRow}>
+                      {savedTrip.status === TRIP_STATUS.WANT && (
+                        <TouchableOpacity style={styles.successSecondary} onPress={openPlanner}>
+                          <Ionicons name="map-outline" size={18} color={colors.primary} />
+                          <Text style={styles.successSecondaryText}>Planejar viagem</Text>
+                        </TouchableOpacity>
+                      )}
+                      <TouchableOpacity style={styles.successSecondary} onPress={openMyTrips}>
+                        <Ionicons name="person-circle-outline" size={18} color={colors.primary} />
+                        <Text style={styles.successSecondaryText}>Ver meus roteiros</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
 
                 {savedTrip && (
                   <TouchableOpacity
@@ -443,6 +512,67 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 16,
     marginLeft: 8,
+  },
+  successPanel: {
+    marginTop: 12,
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: '#E8F6F1',
+    borderWidth: 1,
+    borderColor: '#BFE6D8',
+  },
+  successHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  successTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#2D7A64',
+  },
+  successText: {
+    marginTop: 2,
+    color: colors.text,
+    fontSize: 14,
+  },
+  successPrimary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.accent,
+    borderRadius: 10,
+    paddingVertical: 12,
+    marginTop: 12,
+  },
+  successPrimaryText: {
+    color: '#FFF',
+    fontWeight: '700',
+    fontSize: 15,
+    marginLeft: 6,
+  },
+  successRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginTop: 8,
+    marginHorizontal: -4,
+  },
+  successSecondary: {
+    flex: 1,
+    minWidth: 140,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.primary,
+    borderRadius: 10,
+    paddingVertical: 10,
+    margin: 4,
+    backgroundColor: colors.card,
+  },
+  successSecondaryText: {
+    color: colors.primary,
+    fontWeight: '700',
+    marginLeft: 6,
   },
   removeButton: {
     flexDirection: 'row',
