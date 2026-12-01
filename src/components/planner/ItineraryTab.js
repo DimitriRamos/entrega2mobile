@@ -1,7 +1,7 @@
 // src/components/planner/ItineraryTab.js
 // Cronograma dia a dia: datas da viagem + atividades (atrações, restaurantes...) por dia.
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../../theme';
 import {
@@ -138,9 +138,12 @@ function DayCard({ dayNumber, dateIso, items, onAdd, onRemove }) {
 export default function ItineraryTab({ trip, updatePlan }) {
   const [startText, setStartText] = useState(isoToBR(trip.startDate));
   const [endText, setEndText] = useState(isoToBR(trip.endDate));
+  const [selectedDay, setSelectedDay] = useState(1);
 
   const itinerary = trip.itinerary ?? {};
   const days = tripLength(trip);
+  // Se a viagem for encurtada, o dia selecionado não pode passar do último
+  const currentDay = Math.min(Math.max(selectedDay, 1), Math.max(days, 1));
 
   const startIso = brToISO(startText);
   const endIso = brToISO(endText);
@@ -220,24 +223,95 @@ export default function ItineraryTab({ trip, updatePlan }) {
           </Text>
         </View>
       ) : (
-        Array.from({ length: days }, (_, i) => i + 1).map((dayNumber) => {
-          const items = sortByTime(itinerary[dayNumber] ?? []);
-          return (
-            <DayCard
-              key={dayNumber}
-              dayNumber={dayNumber}
-              dateIso={addDays(trip.startDate, dayNumber - 1)}
-              items={items}
-              onAdd={(item) => setDayItems(dayNumber, [...items, item])}
-              onRemove={(id) =>
-                setDayItems(
-                  dayNumber,
-                  items.filter((it) => it.id !== id),
-                )
-              }
-            />
-          );
-        })
+        <>
+          {/* Faixa com todos os dias: mostra a data e quantas atividades cada um tem */}
+          <Text style={styles.stripHint}>Escolha o dia para adicionar atividades:</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.strip}
+          >
+            {Array.from({ length: days }, (_, i) => i + 1).map((dayNumber) => {
+              const count = itinerary[dayNumber]?.length ?? 0;
+              const selected = dayNumber === currentDay;
+              const dateIso = addDays(trip.startDate, dayNumber - 1);
+              return (
+                <TouchableOpacity
+                  key={dayNumber}
+                  style={[styles.dayChip, selected && styles.dayChipSelected]}
+                  onPress={() => setSelectedDay(dayNumber)}
+                  accessibilityLabel={`Dia ${dayNumber}`}
+                >
+                  <Text style={[styles.dayChipTitle, selected && styles.dayChipTextSelected]}>
+                    Dia {dayNumber}
+                  </Text>
+                  <Text style={[styles.dayChipDate, selected && styles.dayChipTextSelected]}>
+                    {isoToBR(dateIso).slice(0, 5)}
+                  </Text>
+                  <View
+                    style={[
+                      styles.dayChipCount,
+                      count > 0 && styles.dayChipCountFilled,
+                      selected && styles.dayChipCountSelected,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.dayChipCountText,
+                        count > 0 && { color: '#FFF' },
+                        selected && { color: colors.primary },
+                      ]}
+                    >
+                      {count}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+
+          {(() => {
+            const items = sortByTime(itinerary[currentDay] ?? []);
+            return (
+              <DayCard
+                key={currentDay}
+                dayNumber={currentDay}
+                dateIso={addDays(trip.startDate, currentDay - 1)}
+                items={items}
+                onAdd={(item) => setDayItems(currentDay, [...items, item])}
+                onRemove={(id) =>
+                  setDayItems(
+                    currentDay,
+                    items.filter((it) => it.id !== id),
+                  )
+                }
+              />
+            );
+          })()}
+
+          {/* Navegação entre os dias */}
+          <View style={styles.dayNav}>
+            <TouchableOpacity
+              style={[styles.dayNavButton, currentDay === 1 && styles.dayNavDisabled]}
+              onPress={() => setSelectedDay(currentDay - 1)}
+              disabled={currentDay === 1}
+            >
+              <Ionicons name="chevron-back" size={18} color={colors.primary} />
+              <Text style={styles.dayNavText}>Dia anterior</Text>
+            </TouchableOpacity>
+            <Text style={styles.dayNavCounter}>
+              {currentDay} de {days}
+            </Text>
+            <TouchableOpacity
+              style={[styles.dayNavButton, currentDay === days && styles.dayNavDisabled]}
+              onPress={() => setSelectedDay(currentDay + 1)}
+              disabled={currentDay === days}
+            >
+              <Text style={styles.dayNavText}>Próximo dia</Text>
+              <Ionicons name="chevron-forward" size={18} color={colors.primary} />
+            </TouchableOpacity>
+          </View>
+        </>
       )}
 
       {hiddenCount > 0 && (
@@ -428,6 +502,91 @@ const styles = StyleSheet.create({
   addButtonText: {
     color: '#FFF',
     fontWeight: '700',
+  },
+  stripHint: {
+    fontSize: 13,
+    color: colors.textMuted,
+    marginBottom: 6,
+  },
+  strip: {
+    paddingBottom: 10,
+  },
+  dayChip: {
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    marginRight: 8,
+    minWidth: 64,
+  },
+  dayChipSelected: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  dayChipTitle: {
+    fontWeight: '800',
+    color: colors.text,
+    fontSize: 13,
+  },
+  dayChipDate: {
+    fontSize: 12,
+    color: colors.textMuted,
+    marginTop: 2,
+  },
+  dayChipTextSelected: {
+    color: '#FFF',
+  },
+  dayChipCount: {
+    marginTop: 6,
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
+    paddingHorizontal: 5,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: colors.background,
+  },
+  dayChipCountFilled: {
+    backgroundColor: colors.accent,
+  },
+  dayChipCountSelected: {
+    backgroundColor: '#FFF',
+  },
+  dayChipCountText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.textMuted,
+  },
+  dayNav: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  dayNavButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: colors.card,
+  },
+  dayNavDisabled: {
+    opacity: 0.35,
+  },
+  dayNavText: {
+    color: colors.primary,
+    fontWeight: '700',
+    marginHorizontal: 4,
+  },
+  dayNavCounter: {
+    color: colors.textMuted,
+    fontSize: 13,
   },
   hiddenNote: {
     textAlign: 'center',

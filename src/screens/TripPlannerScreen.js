@@ -1,7 +1,7 @@
 // src/screens/TripPlannerScreen.js
 // Planejamento de uma viagem: cronograma dia a dia, checklist e orçamento.
 // As alterações são salvas automaticamente no Firestore (hook useTripPlan).
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -21,14 +21,81 @@ import BudgetTab from '../components/planner/BudgetTab';
 import { getCountryByCode } from '../services/api';
 import { updateTripPlan } from '../services/firestoreService';
 import { isoToBR } from '../utils/dates';
-import { localCurrency, tripLength } from '../utils/planner';
+import { budgetTotal, localCurrency, tripLength } from '../utils/planner';
 import { colors } from '../theme';
 
-const TABS = [
-  { value: 'itinerary', label: 'Cronograma', icon: 'calendar-outline' },
-  { value: 'checklist', label: 'Checklist', icon: 'checkbox-outline' },
-  { value: 'budget', label: 'Orçamento', icon: 'wallet-outline' },
+// O planejamento é um passo a passo: 1. Cronograma -> 2. Checklist -> 3. Orçamento
+const STEPS = [
+  {
+    value: 'itinerary',
+    label: 'Cronograma',
+    hint: 'Defina as datas e adicione atividades em cada dia.',
+  },
+  {
+    value: 'checklist',
+    label: 'Checklist',
+    hint: 'Marque o que já foi feito e adicione suas tarefas.',
+  },
+  {
+    value: 'budget',
+    label: 'Orçamento',
+    hint: 'Estime os gastos e veja o valor na moeda local.',
+  },
 ];
+
+/** Etapa com conteúdo preenchido (mostra ✓ no indicador) */
+function isStepDone(step, trip) {
+  if (step === 'itinerary') {
+    return (
+      tripLength(trip) > 0 && Object.values(trip.itinerary ?? {}).some((items) => items?.length > 0)
+    );
+  }
+  if (step === 'checklist') {
+    const list = trip.checklist ?? [];
+    return list.length > 0 && list.every((t) => t.done);
+  }
+  return budgetTotal(trip.budget) > 0;
+}
+
+function Stepper({ current, trip, onSelect }) {
+  return (
+    <View style={styles.stepper}>
+      {STEPS.map((step, index) => {
+        const active = step.value === current;
+        const done = isStepDone(step.value, trip);
+        return (
+          <React.Fragment key={step.value}>
+            {index > 0 && <View style={[styles.stepLine, done && styles.stepLineDone]} />}
+            <TouchableOpacity
+              style={styles.step}
+              onPress={() => onSelect(index)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              accessibilityLabel={`Etapa ${index + 1}: ${step.label}`}
+            >
+              <View
+                style={[
+                  styles.stepCircle,
+                  done && styles.stepCircleDone,
+                  active && styles.stepCircleActive,
+                ]}
+              >
+                {done && !active ? (
+                  <Ionicons name="checkmark" size={18} color="#FFF" />
+                ) : (
+                  <Text style={[styles.stepNumber, (active || done) && { color: '#FFF' }]}>
+                    {index + 1}
+                  </Text>
+                )}
+              </View>
+              <Text style={[styles.stepLabel, active && styles.stepLabelActive]}>{step.label}</Text>
+            </TouchableOpacity>
+          </React.Fragment>
+        );
+      })}
+    </View>
+  );
+}
 
 function SaveStatus({ status, onRetry }) {
   if (status === 'saving') {
@@ -65,6 +132,17 @@ export default function TripPlannerScreen({ route, navigation }) {
   const { trip, loading, error, saveStatus, updatePlan, retrySave } = useTripPlan(tripId);
   const [tab, setTab] = useState(initialTab);
   const [currencies, setCurrencies] = useState(null);
+  const scrollRef = useRef(null);
+
+  const stepIndex = Math.max(
+    STEPS.findIndex((s) => s.value === tab),
+    0,
+  );
+
+  const goToStep = (index) => {
+    setTab(STEPS[index].value);
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+  };
 
   // Ao voltar para o perfil, grava na hora o que estiver pendente (sem esperar o debounce),
   // para o resumo do card já aparecer atualizado
@@ -119,6 +197,7 @@ export default function TripPlannerScreen({ route, navigation }) {
       keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
     >
       <ScrollView
+        ref={scrollRef}
         style={styles.container}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
@@ -142,28 +221,46 @@ export default function TripPlannerScreen({ route, navigation }) {
           </View>
         </View>
 
-        <View style={styles.tabs}>
-          {TABS.map((t) => {
-            const active = t.value === tab;
-            return (
-              <TouchableOpacity
-                key={t.value}
-                style={[styles.tab, active && styles.tabActive]}
-                onPress={() => setTab(t.value)}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
-              >
-                <Ionicons name={t.icon} size={18} color={active ? '#FFF' : colors.primary} />
-                <Text style={[styles.tabText, active && styles.tabTextActive]}>{t.label}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+        <Stepper current={tab} trip={trip} onSelect={goToStep} />
+        <Text style={styles.stepHint}>
+          Etapa {stepIndex + 1} de {STEPS.length} · {STEPS[stepIndex].hint}
+        </Text>
 
         {tab === 'itinerary' && <ItineraryTab trip={trip} updatePlan={updatePlan} />}
         {tab === 'checklist' && <ChecklistTab trip={trip} updatePlan={updatePlan} />}
         {tab === 'budget' && <BudgetTab trip={trip} updatePlan={updatePlan} currency={currency} />}
       </ScrollView>
+
+      {/* Rodapé fixo: avançar / voltar etapas */}
+      <View style={styles.footer}>
+        <View style={styles.footerInner}>
+          {stepIndex > 0 ? (
+            <TouchableOpacity style={styles.backButton} onPress={() => goToStep(stepIndex - 1)}>
+              <Ionicons name="arrow-back" size={18} color={colors.primary} />
+              <Text style={styles.backText}>{STEPS[stepIndex - 1].label}</Text>
+            </TouchableOpacity>
+          ) : (
+            <View />
+          )}
+
+          {stepIndex < STEPS.length - 1 ? (
+            <TouchableOpacity style={styles.nextButton} onPress={() => goToStep(stepIndex + 1)}>
+              <Text style={styles.nextText}>Próximo: {STEPS[stepIndex + 1].label}</Text>
+              <Ionicons name="arrow-forward" size={18} color="#FFF" />
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={[styles.nextButton, styles.finishButton]}
+              onPress={() => navigation.goBack()}
+            >
+              <Ionicons name="checkmark-done" size={18} color="#FFF" />
+              <Text style={[styles.nextText, { marginLeft: 6, marginRight: 0 }]}>
+                Concluir planejamento
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
     </KeyboardAvoidingView>
   );
 }
@@ -228,31 +325,107 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.textMuted,
   },
-  tabs: {
+  stepper: {
     flexDirection: 'row',
+    alignItems: 'flex-start',
     backgroundColor: colors.card,
     borderRadius: 12,
-    padding: 4,
-    marginBottom: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
   },
-  tab: {
+  step: {
+    alignItems: 'center',
+    width: 90,
+  },
+  stepCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 2,
+    borderColor: colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: colors.card,
+  },
+  stepCircleDone: {
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
+  },
+  stepCircleActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  stepNumber: {
+    fontWeight: '800',
+    color: colors.primary,
+    fontSize: 15,
+  },
+  stepLabel: {
+    marginTop: 4,
+    fontSize: 13,
+    color: colors.textMuted,
+    fontWeight: '600',
+  },
+  stepLabelActive: {
+    color: colors.primary,
+    fontWeight: '800',
+  },
+  stepLine: {
     flex: 1,
+    height: 2,
+    backgroundColor: colors.border,
+    marginTop: 16,
+  },
+  stepLineDone: {
+    backgroundColor: colors.accent,
+  },
+  stepHint: {
+    marginTop: 8,
+    marginBottom: 12,
+    color: colors.textMuted,
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  footer: {
+    backgroundColor: colors.card,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  footerInner: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    width: '100%',
+    maxWidth: 800,
+    alignSelf: 'center',
+  },
+  backButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
     paddingVertical: 10,
-    borderRadius: 8,
+    paddingHorizontal: 12,
   },
-  tabActive: {
-    backgroundColor: colors.primary,
-  },
-  tabText: {
+  backText: {
     marginLeft: 6,
-    fontWeight: '600',
     color: colors.primary,
-    fontSize: 14,
+    fontWeight: '700',
   },
-  tabTextActive: {
+  nextButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.primary,
+    borderRadius: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+  },
+  finishButton: {
+    backgroundColor: colors.accent,
+  },
+  nextText: {
     color: '#FFF',
+    fontWeight: '700',
+    marginRight: 6,
   },
 });
