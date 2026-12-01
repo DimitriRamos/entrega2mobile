@@ -17,6 +17,13 @@ Roda no celular (Expo Go) e no navegador (Expo Web).
 - **Detalhes do país**: capital, região, sub-região, população, idiomas, moedas e fusos horários.
 - **Roteiros no Firestore**: salvar como "Quero Visitar" ou "Visitado", com notas; no perfil, editar notas,
   trocar o status ou excluir.
+- **Planejamento de viagem** (botão "Planejar viagem" em cada país do perfil), com salvamento automático:
+  - **Cronograma dia a dia:** datas de início e fim geram Dia 1, Dia 2...; em cada dia, atividades com horário
+    e tipo (Atração, Restaurante, Transporte, Outro), ordenadas pelo horário.
+  - **Checklist personalizado:** já vem com Comprar passagens, Reservar hotel, Tirar visto, Seguro viagem e
+    Fazer mala; dá para marcar, adicionar e remover tarefas, com barra de progresso.
+  - **Orçamento:** Hospedagem, Alimentação, Passeios e Transporte em BRL, USD ou EUR, com o total convertido
+    automaticamente para a moeda local do país pela cotação do dia.
 - **Layout responsivo**: lista em grade de 1 a 4 colunas e telas centralizadas em tablet e navegador.
 
 ## Stack
@@ -32,12 +39,15 @@ App.js                      # NavigationContainer
 firebaseConfig.js           # credenciais e inicialização do Firebase (Auth + Firestore)
 firestore.rules             # regras de segurança do Firestore
 src/
-  components/  CountryCard.js · RegionFilter.js · LoadingIndicator.js · LogoutButton.js
-  screens/     LoginScreen.js · HomeScreen.js · DetailsScreen.js · ProfileScreen.js
-  navigation/  AppNavigator.js · DrawerNavigator.js · HomeStack.js
-  services/    api.js · firestoreService.js
-  hooks/       useAuth.js · useCountries.js · useResponsive.js
+  components/  CountryCard.js · RegionFilter.js · LoadingIndicator.js · LogoutButton.js · FlagImage.js
+    planner/   ItineraryTab.js · ChecklistTab.js · BudgetTab.js   # abas do planejamento
+  screens/     LoginScreen.js · HomeScreen.js · DetailsScreen.js · ProfileScreen.js · TripPlannerScreen.js
+  navigation/  AppNavigator.js · DrawerNavigator.js · HomeStack.js · ProfileStack.js
+  services/    api.js · firestoreService.js · currencyService.js
+  hooks/       useAuth.js · useCountries.js · useResponsive.js · useTripPlan.js · useExchangeRate.js
   utils/       alerts.js    # Alert no celular, window.alert/confirm no navegador
+               dates.js     # datas DD/MM/AAAA <-> ISO, máscaras de data/hora
+               planner.js   # categorias, checklist sugerido e cálculos do planejamento
   theme.js                  # paleta de cores
 ```
 
@@ -49,7 +59,9 @@ AppNavigator (useAuth)
      ├─ "Início" → HomeStack
      │     ├─ HomeScreen             (botão de sair no cabeçalho)
      │     └─ DetailsScreen
-     ├─ "Meu Perfil / Roteiros" → ProfileScreen   (botão de sair no cabeçalho e na tela)
+     ├─ "Meu Perfil / Roteiros" → ProfileStack
+     │     ├─ ProfileScreen          (botão de sair no cabeçalho e na tela)
+     │     └─ TripPlannerScreen      (Cronograma · Checklist · Orçamento)
      └─ botão "Sair" customizado     (LogoutButton com animação)
 ```
 
@@ -96,6 +108,12 @@ A API só busca nomes em inglês (`/name/{nome}`). Para aceitar português, o ap
 Se a API oficial falhar, o app usa automaticamente o espelho
 `https://studies.cs.helsinki.fi/restcountries/api/all` (mesmo formato v3.1) e filtra os dados localmente.
 
+## Cotação de moedas (orçamento)
+`src/services/currencyService.js` busca quanto vale 1 unidade da moeda do usuário (BRL, USD ou EUR) na moeda
+local do país (a primeira do campo `currencies`). APIs públicas, sem chave:
+- `https://open.er-api.com/v6/latest/{MOEDA}`
+- reserva: `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/{moeda}.json`
+
 ## Firestore - coleção `trips`
 Documento com id `{uid}_{cca3}` (evita duplicar o mesmo país para o mesmo usuário):
 
@@ -109,8 +127,18 @@ Documento com id `{uid}_{cca3}` (evita duplicar o mesmo país para o mesmo usuá
 | flagUrl      | string    | URL da bandeira (png)              |
 | status       | string    | `want` (Quero Visitar) / `visited` |
 | notes        | string    | notas do usuário                   |
+| cca2         | string    | código de 2 letras (bandeira reserva) |
+| currencies   | map       | moedas do país (orçamento)         |
+| startDate    | string    | início da viagem (`AAAA-MM-DD`)    |
+| endDate      | string    | fim da viagem (`AAAA-MM-DD`)       |
+| itinerary    | map       | `{ "1": [{ id, time, title, type }], "2": [...] }` (atividades por dia) |
+| checklist    | array     | `[{ id, text, done }]`             |
+| budget       | map       | `{ baseCurrency, lodging, food, tours, transport }` |
 | createdAt    | timestamp |                                    |
 | updatedAt    | timestamp |                                    |
+
+O planejamento é salvo automaticamente pelo hook `useTripPlan`: as mudanças são agrupadas por 0,8 s
+(debounce) e gravadas com `updateDoc`; ao voltar para o perfil, o que estiver pendente é gravado na hora.
 
 As regras (`firestore.rules`) só permitem que cada usuário leia e altere os próprios roteiros.
 
@@ -160,7 +188,9 @@ Aparece um QR Code no terminal. **Deixe esse terminal aberto** enquanto usa o ap
 2. Busque um país em português ou inglês (ex.: `Japão` ou `Japan`) ou filtre por continente.
 3. Abra um país, escolha **Quero Visitar** ou **Visitado**, escreva uma nota e clique em **Salvar no roteiro**.
 4. Abra o menu **☰ › Meu Perfil / Roteiros** para ver, editar ou excluir seus países.
-5. Para sair, clique no ícone de sair no cabeçalho ou em **Sair** no menu e veja a animação de saída.
+5. Clique em **Planejar viagem** num país: defina as datas, adicione atividades por dia, marque o checklist e
+   preencha o orçamento (tudo é salvo sozinho).
+6. Para sair, clique no ícone de sair no cabeçalho ou em **Sair** no menu e veja a animação de saída.
 
 ### Para atualizar o projeto depois
 Na pasta do projeto, pare o app com `Ctrl+C` e rode:

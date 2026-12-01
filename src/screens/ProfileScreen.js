@@ -30,6 +30,9 @@ import FlagImage, { flagCdnUrl } from '../components/FlagImage';
 import { showAlert, confirmAction } from '../utils/alerts';
 import useResponsive from '../hooks/useResponsive';
 import LogoutButton from '../components/LogoutButton';
+import { isoToBR } from '../utils/dates';
+import { budgetTotal, tripLength } from '../utils/planner';
+import { formatMoney } from '../services/currencyService';
 
 const TABS = [
   {
@@ -46,7 +49,7 @@ const TABS = [
   },
 ];
 
-export default function ProfileScreen() {
+export default function ProfileScreen({ navigation }) {
   const user = auth.currentUser;
   const { isDesktop } = useResponsive();
   const tripColumns = isDesktop ? 2 : 1;
@@ -198,6 +201,43 @@ export default function ProfileScreen() {
     </View>
   );
 
+  // Resumo do planejamento no card (datas, checklist e orçamento)
+  const renderPlanSummary = (item) => {
+    const days = tripLength(item);
+    const checklist = item.checklist ?? [];
+    const total = budgetTotal(item.budget);
+    const chips = [];
+
+    if (days > 0) {
+      chips.push({
+        icon: 'calendar-outline',
+        text: `${isoToBR(item.startDate).slice(0, 5)} – ${isoToBR(item.endDate)} · ${days}d`,
+      });
+    }
+    if (checklist.length > 0) {
+      const done = checklist.filter((t) => t.done).length;
+      chips.push({ icon: 'checkbox-outline', text: `${done}/${checklist.length}` });
+    }
+    if (total > 0) {
+      chips.push({
+        icon: 'wallet-outline',
+        text: formatMoney(total, item.budget?.baseCurrency ?? 'BRL'),
+      });
+    }
+    if (chips.length === 0) return null;
+
+    return (
+      <View style={styles.summaryRow}>
+        {chips.map((chip) => (
+          <View key={chip.icon} style={styles.summaryChip}>
+            <Ionicons name={chip.icon} size={14} color={colors.primary} />
+            <Text style={styles.summaryText}>{chip.text}</Text>
+          </View>
+        ))}
+      </View>
+    );
+  };
+
   const renderTrip = ({ item }) => (
     <View style={[styles.tripCard, tripColumns > 1 && styles.tripCardGrid]}>
       <View style={styles.tripHeader}>
@@ -217,6 +257,20 @@ export default function ProfileScreen() {
       <Text style={[styles.tripNotes, !item.notes && styles.tripNotesEmpty]}>
         {item.notes || 'Sem notas.'}
       </Text>
+
+      {renderPlanSummary(item)}
+
+      <TouchableOpacity
+        style={styles.planButton}
+        onPress={() =>
+          navigation.navigate('TripPlanner', { tripId: item.id, countryName: item.countryName })
+        }
+      >
+        <Ionicons name="map-outline" size={18} color="#FFF" />
+        <Text style={styles.planButtonText}>
+          {tripLength(item) > 0 ? 'Abrir planejamento' : 'Planejar viagem'}
+        </Text>
+      </TouchableOpacity>
 
       <View style={styles.actions}>
         <TouchableOpacity style={styles.actionButton} onPress={() => openEditNotes(item)}>
@@ -457,6 +511,41 @@ const styles = StyleSheet.create({
   tripNotesEmpty: {
     color: colors.textMuted,
     fontStyle: 'italic',
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginTop: 10,
+  },
+  summaryChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#E3EEF6',
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    marginRight: 6,
+    marginBottom: 4,
+  },
+  summaryText: {
+    marginLeft: 4,
+    fontSize: 12,
+    color: colors.primaryDark,
+    fontWeight: '600',
+  },
+  planButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primary,
+    borderRadius: 10,
+    paddingVertical: 10,
+    marginTop: 10,
+  },
+  planButtonText: {
+    color: '#FFF',
+    fontWeight: '700',
+    marginLeft: 6,
   },
   actions: {
     flexDirection: 'row',

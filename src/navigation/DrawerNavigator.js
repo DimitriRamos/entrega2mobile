@@ -9,7 +9,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { auth } from '../../firebaseConfig';
 import HomeStack from './HomeStack';
-import ProfileScreen from '../screens/ProfileScreen';
+import ProfileStack from './ProfileStack';
 import { colors } from '../theme';
 import LogoutButton from '../components/LogoutButton';
 
@@ -59,15 +59,17 @@ export default function DrawerNavigator() {
         options={{
           title: 'Início',
           headerShown: false, // o HomeStack já possui header próprio
-          drawerIcon: ({ color, size }) => <Ionicons name="home-outline" size={size} color={color} />,
+          drawerIcon: ({ color, size }) => (
+            <Ionicons name="home-outline" size={size} color={color} />
+          ),
         }}
       />
       <Drawer.Screen
         name="Profile"
-        component={ProfileScreen}
+        component={ProfileStack}
         options={{
           title: 'Meu Perfil / Roteiros',
-          headerRight: () => <LogoutButton variant="icon" color="#FFF" />,
+          headerShown: false, // o ProfileStack já possui header próprio
           drawerIcon: ({ color, size }) => (
             <Ionicons name="person-circle-outline" size={size} color={color} />
           ),

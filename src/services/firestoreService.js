@@ -3,15 +3,22 @@
 //
 // Estrutura de um documento (id = `${uid}_${cca3}`, evitando duplicatas do mesmo país):
 // {
-//   uid, countryCode, countryName, capital, region, flagUrl,
+//   uid, countryCode, countryName, capital, region, flagUrl, cca2,
+//   currencies: { JPY: { name, symbol } },          // moeda local (orçamento)
 //   status: 'want' | 'visited',
 //   notes: string,
+//   // Planejamento da viagem (TripPlannerScreen):
+//   startDate, endDate: 'AAAA-MM-DD',
+//   itinerary: { '1': [{ id, time, title, type }], '2': [...] },   // por dia
+//   checklist: [{ id, text, done }],
+//   budget: { baseCurrency: 'BRL', lodging, food, tours, transport },
 //   createdAt, updatedAt
 // }
 
 import {
   collection,
   doc,
+  getDoc,
   getDocs,
   setDoc,
   updateDoc,
@@ -48,6 +55,7 @@ export async function saveTrip(uid, country, { status, notes = '' }) {
     region: country.region ?? '',
     flagUrl: country.flags?.png ?? '',
     cca2: country.cca2 ?? '', // permite usar o flagcdn.com se o flagUrl falhar
+    currencies: country.currencies ?? {}, // moeda local, usada no orçamento
     status,
     notes: notes.trim(),
     updatedAt: serverTimestamp(),
@@ -76,7 +84,7 @@ export async function getTripByCountry(uid, countryCode) {
   const q = query(
     collection(db, TRIPS),
     where('uid', '==', uid),
-    where('countryCode', '==', countryCode)
+    where('countryCode', '==', countryCode),
   );
   const snapshot = await getDocs(q);
   if (snapshot.empty) return null;
@@ -103,4 +111,21 @@ export function updateTripStatus(id, status) {
 /** DELETE */
 export function deleteTrip(id) {
   return deleteDoc(doc(db, TRIPS, id));
+}
+
+/** READ: um roteiro pelo id do documento (o documento já existe e é do usuário) */
+export async function getTripById(id) {
+  const snapshot = await getDoc(doc(db, TRIPS, id));
+  return snapshot.exists() ? { id: snapshot.id, ...snapshot.data() } : null;
+}
+
+/**
+ * UPDATE: salva campos do planejamento (datas, cronograma, checklist, orçamento).
+ * Ex.: updateTripPlan(id, { checklist: [...] })
+ */
+export function updateTripPlan(id, changes) {
+  return updateDoc(doc(db, TRIPS, id), {
+    ...changes,
+    updatedAt: serverTimestamp(),
+  });
 }
