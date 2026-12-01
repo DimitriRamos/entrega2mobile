@@ -26,6 +26,7 @@ import {
 } from '../services/firestoreService';
 import LoadingIndicator from '../components/LoadingIndicator';
 import { colors } from '../theme';
+import FlagImage, { flagCdnUrl } from '../components/FlagImage';
 import { showAlert, confirmAction } from '../utils/alerts';
 import useResponsive from '../hooks/useResponsive';
 import LogoutButton from '../components/LogoutButton';
@@ -200,7 +201,11 @@ export default function ProfileScreen() {
   const renderTrip = ({ item }) => (
     <View style={[styles.tripCard, tripColumns > 1 && styles.tripCardGrid]}>
       <View style={styles.tripHeader}>
-        {!!item.flagUrl && <Image source={{ uri: item.flagUrl }} style={styles.tripFlag} />}
+        <FlagImage
+          sources={[item.flagUrl, flagCdnUrl(item.cca2)]}
+          style={styles.tripFlag}
+          label={`Bandeira de ${item.countryName}`}
+        />
         <View style={{ flex: 1 }}>
           <Text style={styles.tripName}>{item.countryName}</Text>
           <Text style={styles.tripSub}>

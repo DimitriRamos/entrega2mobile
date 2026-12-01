@@ -1,8 +1,9 @@
 // src/components/CountryCard.js
 import React from 'react';
-import { View, Text, Image, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme';
+import FlagImage from './FlagImage';
 
 export default function CountryCard({ country, onPress, grid = false }) {
   const capital = country.capital?.length ? country.capital.join(', ') : 'Sem capital';
@@ -13,12 +14,7 @@ export default function CountryCard({ country, onPress, grid = false }) {
       onPress={onPress}
       activeOpacity={0.8}
     >
-      <Image
-        source={{ uri: country.flags?.png }}
-        style={styles.flag}
-        resizeMode="cover"
-        accessibilityLabel={country.flags?.alt || `Bandeira de ${country.name.common}`}
-      />
+      <FlagImage country={country} style={styles.flag} resizeMode="cover" />
 
       <View style={styles.info}>
         <Text style={styles.name} numberOfLines={1}>

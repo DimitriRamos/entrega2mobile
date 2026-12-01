@@ -4,7 +4,6 @@ import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
-  Image,
   ScrollView,
   TextInput,
   TouchableOpacity,
@@ -17,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { auth } from '../../firebaseConfig';
 import { saveTrip, getTripByCountry, deleteTrip, TRIP_STATUS } from '../services/firestoreService';
 import { colors } from '../theme';
+import FlagImage from '../components/FlagImage';
 import { showAlert, confirmAction } from '../utils/alerts';
 import useResponsive from '../hooks/useResponsive';
 
@@ -134,11 +134,10 @@ export default function DetailsScreen({ route }) {
       keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
     >
       <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
-        <Image
-          source={{ uri: country.flags?.png }}
+        <FlagImage
+          country={country}
           style={[styles.flag, isTablet && styles.flagLarge]}
           resizeMode="contain"
-          accessibilityLabel={country.flags?.alt || `Bandeira de ${country.name.common}`}
         />
 
         <View style={styles.header}>

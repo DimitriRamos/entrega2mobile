@@ -47,6 +47,7 @@ export async function saveTrip(uid, country, { status, notes = '' }) {
     capital: country.capital?.[0] ?? '',
     region: country.region ?? '',
     flagUrl: country.flags?.png ?? '',
+    cca2: country.cca2 ?? '', // permite usar o flagcdn.com se o flagUrl falhar
     status,
     notes: notes.trim(),
     updatedAt: serverTimestamp(),
