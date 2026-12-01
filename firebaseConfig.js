@@ -10,12 +10,7 @@
 
 import { Platform } from 'react-native';
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import {
-  initializeAuth,
-  getAuth,
-  getReactNativePersistence,
-  browserLocalPersistence,
-} from 'firebase/auth';
+import { initializeAuth, getAuth, getReactNativePersistence } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -33,17 +28,17 @@ const firebaseConfig = {
 const isFirstInit = getApps().length === 0;
 const app = isFirstInit ? initializeApp(firebaseConfig) : getApp();
 
-// Auth com persistência: a sessão do usuário sobrevive ao fechamento do app
+// Auth com persistência: a sessão do usuário sobrevive ao fechamento do app.
+// - Web: getAuth já inclui persistência no navegador e o "popupRedirectResolver",
+//   necessário para o login com Google (signInWithPopup). Sem ele: auth/argument-error.
+// - Celular: initializeAuth com AsyncStorage.
 let auth;
-if (isFirstInit) {
-  auth = initializeAuth(app, {
-    persistence:
-      Platform.OS === 'web'
-        ? browserLocalPersistence
-        : getReactNativePersistence(AsyncStorage),
-  });
-} else {
+if (Platform.OS === 'web' || !isFirstInit) {
   auth = getAuth(app);
+} else {
+  auth = initializeAuth(app, {
+    persistence: getReactNativePersistence(AsyncStorage),
+  });
 }
 
 const db = getFirestore(app);
