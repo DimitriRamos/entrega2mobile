@@ -105,26 +105,61 @@ Documento com id `{uid}_{cca3}` (evita duplicar o mesmo país para o mesmo usuá
 
 As regras (`firestore.rules`) só permitem que cada usuário leia e altere os próprios roteiros.
 
-## Como executar
-Pré-requisitos: **Node.js 20+** e **Git**.
+## 🚀 Tutorial: como rodar o projeto
+O Firebase já está configurado no código: basta seguir os passos abaixo.
 
-1. Baixe o projeto e instale as dependências:
-   ```bash
-   git clone https://github.com/DimitriRamos/entrega2mobile.git
-   cd entrega2mobile
-   npm install
-   ```
-   Os avisos de *vulnerabilities* e *install-scripts* do `npm install` podem ser ignorados
-   (não rode `npm audit fix --force`, ele quebra as versões do Expo).
-2. Rode o app:
-   ```bash
-   npx expo start
-   ```
-   - **Navegador:** aperte `w`.
-   - **Celular:** escaneie o QR Code com o **Expo Go** (mesmo Wi-Fi do PC; se não conectar, use
-     `npx expo start --tunnel`).
+### Passo 1 - Instale o Node.js e o Git (só na primeira vez)
+- **Node.js:** baixe a versão **LTS** em <https://nodejs.org> e instale (pode clicar em "Next" em tudo).
+- **Git:** baixe em <https://git-scm.com/downloads> e instale com as opções padrão.
 
-O `firebaseConfig.js` já aponta para o projeto Firebase `entrega2mobile`, então não é preciso configurar nada.
+Feche e abra o terminal (PowerShell no Windows) e confira se os dois respondem com um número de versão:
+```bash
+node -v
+git --version
+```
+
+### Passo 2 - Baixe o projeto
+No terminal, vá para a pasta onde quer guardar o projeto e rode:
+```bash
+git clone https://github.com/DimitriRamos/entrega2mobile.git
+cd entrega2mobile
+```
+> Se aparecer `already exists`, já existe uma pasta com esse nome. Use outro nome:
+> `git clone https://github.com/DimitriRamos/entrega2mobile.git entrega2mobile-novo` e depois `cd entrega2mobile-novo`.
+
+### Passo 3 - Instale as dependências
+```bash
+npm install
+```
+Demora alguns minutos. Avisos de *vulnerabilities* ou *install-scripts* no final são normais e podem ser ignorados.
+**Não rode** `npm audit fix --force`: ele troca as versões e quebra o projeto.
+
+### Passo 4 - Inicie o app
+```bash
+npx expo start
+```
+Aparece um QR Code no terminal. **Deixe esse terminal aberto** enquanto usa o app.
+
+### Passo 5 - Abra o app
+- **No navegador:** com o terminal do passo 4 selecionado, aperte a tecla **`w`**. Abre em `http://localhost:8081`.
+- **No celular:** instale o app **Expo Go** (Play Store / App Store) e escaneie o QR Code. O celular precisa
+  estar no **mesmo Wi-Fi** do PC. Se não conectar, pare com `Ctrl+C` e rode `npx expo start --tunnel`.
+
+### Passo 6 - Use o app
+1. Clique em **Cadastre-se** e crie uma conta (senha com 6+ caracteres) **ou** clique em **Continuar com Google**
+   (só no navegador).
+2. Busque um país (em inglês, ex.: `Brazil`) ou filtre por continente.
+3. Abra um país, escolha **Quero Visitar** ou **Visitado**, escreva uma nota e clique em **Salvar no roteiro**.
+4. Abra o menu **☰ › Meu Perfil / Roteiros** para ver, editar ou excluir seus países.
+5. Para sair, clique no ícone de sair no cabeçalho ou em **Sair** no menu e veja a animação de saída.
+
+### Para atualizar o projeto depois
+Na pasta do projeto, pare o app com `Ctrl+C` e rode:
+```bash
+git pull
+npm install
+npx expo start
+```
 
 ### Usando outro projeto Firebase
 1. No [Console do Firebase](https://console.firebase.google.com/), crie um projeto e um **App Web**
