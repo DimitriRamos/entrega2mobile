@@ -1,39 +1,81 @@
 # 🌍 Explorador de Países - Guia de Viagens e Destinos
 
-Aplicativo mobile em **React Native (Expo)** + **Firebase** para explorar países do mundo
+Aplicativo em **React Native (Expo)** + **Firebase** para explorar países do mundo
 (REST Countries API v3.1) e montar roteiros pessoais ("Quero Visitar" / "Visitados") salvos no Firestore.
+Roda no celular (Expo Go) e no navegador (Expo Web).
+
+## Funcionalidades
+- **Login e cadastro com E-mail/Senha** (Firebase Auth), com mensagens de erro em português.
+- **Login com Google (SSO)** pelo botão "Continuar com Google" (`GoogleAuthProvider` + `signInWithPopup`).
+- **Encerrar sessão com animação**: confirmação → tela de saída animada (globo girando, avião cruzando a
+  tela e "Até a próxima viagem!") → `signOut` → volta para o login.
+- **Lista de países** com busca por nome (em inglês) e filtro por continente.
+- **Detalhes do país**: capital, região, sub-região, população, idiomas, moedas e fusos horários.
+- **Roteiros no Firestore**: salvar como "Quero Visitar" ou "Visitado", com notas; no perfil, editar notas,
+  trocar o status ou excluir.
+- **Layout responsivo**: lista em grade de 1 a 4 colunas e telas centralizadas em tablet e navegador.
 
 ## Stack
 - React Native + Expo (JavaScript), apenas componentes funcionais e Hooks
 - `@react-navigation/native` + `stack` + `drawer` (combinados)
-- Firebase v9+ Modular SDK (`firebase/auth` E-mail/Senha + Google na web, `firebase/firestore`)
-- `@expo/vector-icons` (Ionicons)
+- Firebase v9+ Modular SDK (`firebase/auth` E-mail/Senha + Google, `firebase/firestore`)
+- `@expo/vector-icons` (Ionicons) e `Animated` do React Native (animação de logout)
+- `react-native-web` para rodar no navegador
 
 ## Estrutura
 ```
 App.js                      # NavigationContainer
-firebaseConfig.js           # credenciais do Firebase (placeholders)
-firestore.rules             # regras de segurança sugeridas
+firebaseConfig.js           # credenciais e inicialização do Firebase (Auth + Firestore)
+firestore.rules             # regras de segurança do Firestore
 src/
-  components/  CountryCard.js · RegionFilter.js · LoadingIndicator.js
+  components/  CountryCard.js · RegionFilter.js · LoadingIndicator.js · LogoutButton.js
   screens/     LoginScreen.js · HomeScreen.js · DetailsScreen.js · ProfileScreen.js
   navigation/  AppNavigator.js · DrawerNavigator.js · HomeStack.js
   services/    api.js · firestoreService.js
-  hooks/       useAuth.js · useCountries.js
-  theme.js     # paleta de cores
+  hooks/       useAuth.js · useCountries.js · useResponsive.js
+  utils/       alerts.js    # Alert no celular, window.alert/confirm no navegador
+  theme.js                  # paleta de cores
 ```
 
 ### Fluxo de navegação
 ```
 AppNavigator (useAuth)
- ├─ LoginScreen                      (usuário deslogado)
+ ├─ LoginScreen                      (usuário deslogado: e-mail/senha ou Google)
  └─ DrawerNavigator                  (usuário logado)
      ├─ "Início" → HomeStack
-     │     ├─ HomeScreen
+     │     ├─ HomeScreen             (botão de sair no cabeçalho)
      │     └─ DetailsScreen
-     ├─ "Meu Perfil / Roteiros" → ProfileScreen
-     └─ botão "Sair" (signOut)
+     ├─ "Meu Perfil / Roteiros" → ProfileScreen   (botão de sair no cabeçalho e na tela)
+     └─ botão "Sair" customizado     (LogoutButton com animação)
 ```
+
+## Autenticação
+
+### E-mail/Senha
+`createUserWithEmailAndPassword` (cadastro) e `signInWithEmailAndPassword` (login), em `LoginScreen.js`.
+
+### Google (SSO)
+O botão **"Continuar com Google"** abre o popup de contas do Google (`signInWithPopup`).
+No perfil aparecem o nome e a foto da conta Google.
+
+- **Navegador:** funciona normalmente.
+- **Celular (Expo Go):** o botão mostra um aviso para usar e-mail e senha. O Expo Go não permite login
+  com Google; para isso é preciso um *development build* com credenciais OAuth do Google Cloud.
+
+Na web, o Auth é criado com `getAuth`, que inclui o `popupRedirectResolver` exigido pelo
+`signInWithPopup`. No celular, `initializeAuth` + `AsyncStorage` mantém o usuário logado.
+
+### Logout com animação
+`src/components/LogoutButton.js` tem três variantes, usadas em quatro lugares:
+
+| Variante | Onde aparece |
+|----------|--------------|
+| `icon`   | cabeçalho da tela Início e do Meu Perfil |
+| `button` | botão vermelho "Encerrar sessão" dentro do Meu Perfil |
+| `drawer` | item "Sair" no rodapé do menu lateral |
+
+Ao confirmar, um `Modal` exibe a animação (feita com `Animated`) por cerca de 1,6 s e só então chama
+`signOut(auth)`. O `useAuth` detecta a saída e o `AppNavigator` volta para a `LoginScreen`.
 
 ## Endpoints utilizados (REST Countries v3.1)
 Todos com `?fields=name,flags,capital,region,subregion,population,languages,currencies,timezones,cca3`
@@ -42,7 +84,8 @@ Todos com `?fields=name,flags,capital,region,subregion,population,languages,curr
 - Por nome: `https://restcountries.com/v3.1/name/{nome}`
 - Por código: `https://restcountries.com/v3.1/alpha/{cca3}`
 
-Se a API oficial falhar, o app usa automaticamente o espelho `https://studies.cs.helsinki.fi/restcountries/api/all` (mesmo formato v3.1) e filtra os dados localmente.
+Se a API oficial falhar, o app usa automaticamente o espelho
+`https://studies.cs.helsinki.fi/restcountries/api/all` (mesmo formato v3.1) e filtra os dados localmente.
 
 ## Firestore - coleção `trips`
 Documento com id `{uid}_{cca3}` (evita duplicar o mesmo país para o mesmo usuário):
@@ -60,18 +103,43 @@ Documento com id `{uid}_{cca3}` (evita duplicar o mesmo país para o mesmo usuá
 | createdAt    | timestamp |                                    |
 | updatedAt    | timestamp |                                    |
 
+As regras (`firestore.rules`) só permitem que cada usuário leia e altere os próprios roteiros.
+
 ## Como executar
-1. Instale as dependências:
+Pré-requisitos: **Node.js 20+** e **Git**.
+
+1. Baixe o projeto e instale as dependências:
    ```bash
+   git clone https://github.com/DimitriRamos/entrega2mobile.git
+   cd entrega2mobile
    npm install
    ```
-2. No [Console do Firebase](https://console.firebase.google.com/):
-   - crie um projeto e um **App Web**;
-   - em **Authentication › Sign-in method**, habilite **E-mail/senha**;
-   - em **Firestore Database**, crie o banco e publique as regras de `firestore.rules`.
-3. Copie as credenciais do App Web para `firebaseConfig.js` (substitua os placeholders `SUA_API_KEY_AQUI` etc.).
-4. Rode o app:
+   Os avisos de *vulnerabilities* e *install-scripts* do `npm install` podem ser ignorados
+   (não rode `npm audit fix --force`, ele quebra as versões do Expo).
+2. Rode o app:
    ```bash
    npx expo start
    ```
-   Abra no **Expo Go** (QR Code), emulador Android (`a`) ou simulador iOS (`i`).
+   - **Navegador:** aperte `w`.
+   - **Celular:** escaneie o QR Code com o **Expo Go** (mesmo Wi-Fi do PC; se não conectar, use
+     `npx expo start --tunnel`).
+
+O `firebaseConfig.js` já aponta para o projeto Firebase `entrega2mobile`, então não é preciso configurar nada.
+
+### Usando outro projeto Firebase
+1. No [Console do Firebase](https://console.firebase.google.com/), crie um projeto e um **App Web**
+   (sem Firebase Hosting) e copie os valores do `firebaseConfig` para `firebaseConfig.js`.
+2. Em **Authentication › Método de login**, ative **E-mail/senha** e **Google** (escolha o e-mail de
+   suporte do projeto).
+3. Em **Authentication › Configurações › Domínios autorizados**, confirme que `localhost` está na lista.
+4. Em **Firestore Database**, crie o banco e, na aba **Regras**, publique o conteúdo de `firestore.rules`.
+
+## Problemas comuns
+| Erro | Causa / solução |
+|------|-----------------|
+| `auth/operation-not-allowed` | Provedor desativado: ative E-mail/senha ou Google em Authentication › Método de login. |
+| `auth/unauthorized-domain` | Adicione o domínio em Authentication › Configurações › Domínios autorizados. |
+| Popup do Google não abre | O navegador bloqueou o popup: permita popups para o site. |
+| `Database '(default)' not found` | Crie o banco no Firestore. |
+| `Missing or insufficient permissions` | Publique as regras de `firestore.rules`. |
+| Lista de países não carrega | Desative bloqueadores de anúncio para o site e recarregue com Ctrl+Shift+R. |
