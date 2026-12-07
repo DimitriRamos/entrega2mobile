@@ -14,12 +14,22 @@ Roda no celular (Expo Go) e no navegador (Expo Web).
 - **"Sem resultados" que ajuda**: se a busca não acha nada no continente selecionado, o app mostra onde o país
   foi encontrado (ex.: "Encontrado em: Ásia (1)") e oferece "Ver em Ásia" e "Buscar em todos os continentes".
   Se não achar em lugar nenhum, oferece "Limpar busca".
+- **Bandeiras sempre visíveis**: se a imagem da API falhar (ex.: Afeganistão), o app tenta o SVG, depois o
+  `flagcdn.com` pelo código de 2 letras e, por último, mostra um ícone de bandeira (`FlagImage.js`).
 - **Detalhes do país**: capital, região, sub-região, população, idiomas, moedas e fusos horários.
 - **Roteiros no Firestore**: salvar como "Quero Visitar" ou "Visitado", com notas; no perfil, editar notas,
   trocar o status ou excluir.
-- **Planejamento de viagem** (botão "Planejar viagem" em cada país do perfil), com salvamento automático:
-  - **Cronograma dia a dia:** datas de início e fim geram Dia 1, Dia 2...; em cada dia, atividades com horário
-    e tipo (Atração, Restaurante, Transporte, Outro), ordenadas pelo horário.
+- **Próximos passos depois de salvar**: em vez de um alerta, aparece um painel "Salvo!" com
+  **Voltar para os países**, **Planejar viagem** (só para "Quero Visitar") e **Ver meus roteiros**.
+- **Planejamento de viagem** (botão "Planejar viagem" no painel pós-salvar ou em cada país do perfil),
+  com salvamento automático e indicador "Salvando... / Salvo":
+  - **Guiado em 3 etapas:** um indicador no topo (1 Cronograma → 2 Checklist → 3 Orçamento) mostra a etapa
+    atual e marca com ✓ as concluídas; o rodapé fixo tem **Voltar**, **Próximo: ...** e, no fim,
+    **Concluir planejamento**.
+  - **Cronograma dia a dia:** datas de início e fim geram Dia 1, Dia 2... (até 60 dias). Uma faixa de dias
+    rolável mostra cada data e quantas atividades ela tem; a tela exibe **um dia por vez**, com
+    **Dia anterior / Próximo dia**. Em cada dia, atividades com horário e tipo (Atração, Restaurante,
+    Transporte, Outro), ordenadas pelo horário.
   - **Checklist personalizado:** já vem com Comprar passagens, Reservar hotel, Tirar visto, Seguro viagem e
     Fazer mala; dá para marcar, adicionar e remover tarefas, com barra de progresso.
   - **Orçamento:** Hospedagem, Alimentação, Passeios e Transporte em BRL, USD ou EUR, com o total convertido
@@ -58,7 +68,7 @@ AppNavigator (useAuth)
  └─ DrawerNavigator                  (usuário logado)
      ├─ "Início" → HomeStack
      │     ├─ HomeScreen             (botão de sair no cabeçalho)
-     │     └─ DetailsScreen
+     │     └─ DetailsScreen          (painel pós-salvar → lista, planejamento ou perfil)
      ├─ "Meu Perfil / Roteiros" → ProfileStack
      │     ├─ ProfileScreen          (botão de sair no cabeçalho e na tela)
      │     └─ TripPlannerScreen      (Cronograma · Checklist · Orçamento)
@@ -187,9 +197,11 @@ Aparece um QR Code no terminal. **Deixe esse terminal aberto** enquanto usa o ap
    (só no navegador).
 2. Busque um país em português ou inglês (ex.: `Japão` ou `Japan`) ou filtre por continente.
 3. Abra um país, escolha **Quero Visitar** ou **Visitado**, escreva uma nota e clique em **Salvar no roteiro**.
+   No painel que aparece, escolha **Voltar para os países**, **Planejar viagem** ou **Ver meus roteiros**.
 4. Abra o menu **☰ › Meu Perfil / Roteiros** para ver, editar ou excluir seus países.
-5. Clique em **Planejar viagem** num país: defina as datas, adicione atividades por dia, marque o checklist e
-   preencha o orçamento (tudo é salvo sozinho).
+5. Clique em **Planejar viagem** e siga as 3 etapas com o botão **Próximo** no rodapé: defina as datas e
+   adicione atividades dia a dia, marque o checklist e preencha o orçamento (tudo é salvo sozinho).
+   No fim, clique em **Concluir planejamento**.
 6. Para sair, clique no ícone de sair no cabeçalho ou em **Sair** no menu e veja a animação de saída.
 
 ### Para atualizar o projeto depois
